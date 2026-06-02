@@ -182,7 +182,7 @@ int main(int argc, char** argv) {
             res.set_content(R"({"status":"rejected","clOrdId":")" + OrderStore::escapeJson(clOrdId) + R"("})", "application/json");
         });
 
-        svr.set_mount_point("/", "/home/src/ExecutorManagement/web");
+        svr.set_mount_point("/", "executormanagement/web");
         svr.set_error_handler([](const httplib::Request&, httplib::Response& res) {
             if (res.status == 404) {
                 res.set_content("<h1>404 Not Found</h1>", "text/html");

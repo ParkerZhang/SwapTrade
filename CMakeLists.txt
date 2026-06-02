@@ -4,8 +4,8 @@ project(SwapTrade)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-set(QUICKFIX_ROOT "/home/src/quickfix")
-set(HTTPLIB_ROOT "/home/src/llama.cpp/vendor/cpp-httplib")
+set(QUICKFIX_ROOT "${CMAKE_SOURCE_DIR}/../quickfix")
+set(HTTPLIB_ROOT "${CMAKE_SOURCE_DIR}/../llama.cpp/vendor/cpp-httplib")
 
 include_directories(${QUICKFIX_ROOT}/include)
 include_directories(${HTTPLIB_ROOT})
@@ -21,8 +21,7 @@ add_executable(OrderMatch
 )
 
 target_link_libraries(OrderMatch
-    ${QUICKFIX_ROOT}/lib/libquickfix.so
-    pthread
+    ${QUICKFIX_ROOT}/lib/quickfix.lib
 )
 
 # ExecutorManagement executable
@@ -35,8 +34,7 @@ add_executable(ExecutorManagement
 )
 
 target_link_libraries(ExecutorManagement
-    ${QUICKFIX_ROOT}/lib/libquickfix.so
-    pthread
+    ${QUICKFIX_ROOT}/lib/quickfix.lib
 )
 
 # OrderManagement executable
@@ -48,6 +46,5 @@ add_executable(OrderManagement
 )
 
 target_link_libraries(OrderManagement
-    ${QUICKFIX_ROOT}/lib/libquickfix.so
-    pthread
+    ${QUICKFIX_ROOT}/lib/quickfix.lib
 )

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Executor Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .status-pending-manual { color: #f59e0b; font-weight: bold; }
+        .status-filled { color: #10b981; font-weight: bold; }
+        .status-rejected { color: #6b7280; font-weight: bold; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col">
+    <header class="bg-indigo-700 text-white p-4 shadow-lg flex justify-between items-center">
+        <h1 class="text-2xl font-bold">Executor Management</h1>
+        <div id="mode-badge" class="px-3 py-1 rounded-full text-sm bg-white text-indigo-700 font-bold">Loading Mode...</div>
+    </header>
+
+    <main class="p-6 space-y-6">
+        <!-- Mode Control -->
+        <section class="bg-white p-6 rounded-xl shadow-md flex justify-between items-center">
+            <div>
+                <h2 class="text-lg font-semibold text-gray-700">Execution Mode</h2>
+                <p class="text-sm text-gray-500">Set the matcher to AUTOMATIC or MANUAL intervention.</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="setMode('AUTO')" class="bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700 transition-colors">AUTO</button>
+                <button onclick="setMode('MANUAL')" class="bg-gray-600 text-white px-4 py-2 rounded hover:bg-gray-700 transition-colors">MANUAL</button>
+            </div>
+        </section>
+
+        <!-- Orders Table -->
+        <section class="bg-white p-6 rounded-xl shadow-md">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-semibold text-gray-700">Order Queue</h2>
+                <button onclick="refreshOrders()" class="text-sm bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded">Refresh</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="text-gray-500 text-sm uppercase tracking-wider border-b border-gray-200">
+                            <th class="px-4 py-3 font-medium">Client ID</th>
+                            <th class="px-4 py-3 font-medium">Symbol</th>
+                            <th class="px-4 py-3 font-medium">Side</th>
+                            <th class="px-4 py-3 font-medium">Qty</th>
+                            <th class="px-4 py-3 font-medium">Price</th>
+                            <th class="px-4 py-3 font-medium">Status</th>
+                            <th class="px-4 py-3 font-medium text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="orders-table" class="text-gray-700 divide-y divide-gray-100"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        async function updateMode() {
+            try {
+                const res = await fetch('/api/mode');
+                const data = await res.json();
+                document.getElementById('mode-badge').textContent = `Mode: ${data.mode}`;
+            } catch (e) {}
+        }
+
+        async function setMode(mode) {
+            try {
+                await fetch('/api/mode', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mode })
+                });
+                updateMode();
+            } catch (e) {}
+        }
+
+        async function refreshOrders() {
+            try {
+                const res = await fetch('/api/orders');
+                const orders = await res.json();
+                const tbody = document.getElementById('orders-table');
+                tbody.innerHTML = '';
+
+                if (orders.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-gray-400 italic">No orders in queue</td></tr>';
+                    return;
+                }
+
+                orders.forEach(o => {
+                    const row = document.createElement('tr');
+                    row.className = 'hover:bg-gray-50 transition-colors';
+                    row.innerHTML = `
+                        <td class="px-4 py-3 font-mono text-xs">${o.clOrdId}</td>
+                        <td class="px-4 py-3 font-medium">${o.symbol}</td>
+                        <td class="px-4 py-3">${o.side}</td>
+                        <td class="px-4 py-3">${o.orderQty}</td>
+                        <td class="px-4 py-3">$${o.price.toFixed(2)}</td>
+                        <td class="px-4 py-3 status-${o.status.toLowerCase().replace('_', '-')}">${o.status}</td>
+                        <td class="px-4 py-3 text-center flex justify-center gap-2">
+                            <button onclick="matchOrder('${o.clOrdId}', ${o.price}, ${o.orderQty})" class="bg-green-500 text-white px-2 py-1 rounded text-xs hover:bg-green-600">Match</button>
+                            <button onclick="rejectOrder('${o.clOrdId}')" class="bg-red-500 text-white px-2 py-1 rounded text-xs hover:bg-red-600">Reject</button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            } catch (e) {}
+        }
+
+        async function matchOrder(clOrdId, price, qty) {
+            const res = await fetch('/api/orders/match', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ clOrdId, price, qty })
+            });
+            if (res.ok) refreshOrders();
+            else alert('Match failed');
+        }
+
+        async function rejectOrder(clOrdId) {
+            const reason = prompt('Enter rejection reason:');
+            if (!reason) return;
+            const res = await fetch('/api/orders/reject', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ clOrdId, reason })
+            });
+            if (res.ok) refreshOrders();
+            else alert('Reject failed');
+        }
+
+        updateMode();
+        refreshOrders();
+        setInterval(refreshOrders, 2000);
+    </script>
+</body>
+</html>

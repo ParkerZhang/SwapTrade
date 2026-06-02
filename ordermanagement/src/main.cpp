@@ -126,7 +126,7 @@ int main(int argc, char** argv) {
             res.set_content(R"({"status":)" + status + R"(})", "application/json");
         });
 
-        svr.set_mount_point("/", "/home/src/OrderManagement/web");
+        svr.set_mount_point("/", "ordermanagement/web");
         svr.set_error_handler([](const httplib::Request&, httplib::Response& res) {
             if (res.status == 404) {
                 res.set_content("<h1>404 Not Found</h1>", "text/html");

@@ -1,6 +1,6 @@
 #include <quickfix/config.h>
 #include <quickfix/FileStore.h>
-#include <quickfix/SocketInitiator.h>
+#include <quickfix/SocketAcceptor.h>
 #include <quickfix/SessionSettings.h>
 #include <quickfix/Log.h>
 
@@ -39,20 +39,13 @@ int main(int argc, char** argv) {
         FIX::FileStoreFactory storeFactory(settings);
         FIX::ScreenLogFactory logFactory(settings);
 
-        std::unique_ptr<FIX::Initiator> initiator(
-            new FIX::SocketInitiator(application, storeFactory, settings, logFactory));
+        std::unique_ptr<FIX::Acceptor> acceptor(
+            new FIX::SocketAcceptor(application, storeFactory, settings, logFactory));
 
-        initiator->start();
-        std::cout << "Waiting for FIX logon to OrderMatch..." << std::endl;
-        application.waitForLogon();
+        acceptor->start();
+        std::cout << "OrderMatch FIX acceptor on port 5002" << std::endl;
 
-        if (!application.isLoggedOn()) {
-            std::cerr << "Failed to logon to OrderMatch. Check that ordermatch is running on port 5002." << std::endl;
-            initiator->stop();
-            return 1;
-        }
-
-        std::cout << "FIX logon successful. Starting HTTP server on port 8082..." << std::endl;
+        std::cout << "FIX server started. Starting HTTP server on port 8082..." << std::endl;
 
         httplib::Server svr;
         globalServer = &svr;
@@ -64,8 +57,9 @@ int main(int argc, char** argv) {
                 auto sidePos = data.find("\"side\"");
                 auto qtyPos = data.find("\"orderQty\"");
                 auto pricePos = data.find("\"price\"");
+                auto typePos = data.find("\"ordType\"");
 
-                std::string symbol, side;
+                std::string symbol, side, ordType;
                 double qty = 0, price = 0;
 
                 auto extractStr = [&](const std::string& data, size_t pos) -> std::string {
@@ -92,6 +86,7 @@ int main(int argc, char** argv) {
                 if (sidePos != std::string::npos) side = extractStr(data, sidePos);
                 if (qtyPos != std::string::npos) qty = extractNum(data, qtyPos);
                 if (pricePos != std::string::npos) price = extractNum(data, pricePos);
+                if (typePos != std::string::npos) ordType = extractStr(data, typePos);
 
                 if (symbol.empty() || qty <= 0 || price <= 0) {
                     res.status = 400;
@@ -156,10 +151,10 @@ int main(int argc, char** argv) {
 
         svr.Get("/api/status", [&](const httplib::Request&, httplib::Response& res) {
             std::string status = application.isLoggedOn() ? R"("connected")" : R"("disconnected")";
-            res.set_content(R"({"status":)" + status + R"(,"target":"ORDERMATCH","port":5002})", "application/json");
+            res.set_content(R"({"statusS":)" + status + R"(,"target":"ORDERMATCH","port":5002})", "application/json");
         });
 
-        svr.set_mount_point("/", "/home/src/SwapOrderMatch/web");
+        svr.set_mount_point("/", "ordermatch/web");
         svr.set_error_handler([](const httplib::Request&, httplib::Response& res) {
             if (res.status == 404) {
                 res.set_content("<h1>404 Not Found</h1>", "text/html");
@@ -169,7 +164,7 @@ int main(int argc, char** argv) {
         std::cout << "HTTP server listening on http://0.0.0.0:8082" << std::endl;
         svr.listen("0.0.0.0", 8082);
 
-        initiator->stop();
+        acceptor->stop();
         return 0;
 
     } catch (std::exception& e) {
